@@ -11,7 +11,7 @@ KDE Plasma Wayland：在系统设置的“虚拟键盘”中先选“无”，�
 也可注销并重新登录。X11 或独立启动的 Fcitx5 可执行 fcitx5 -r -d。
 
 离线安装与详细步骤：
-https://github.com/panxuc/fcitx5-wetypex/blob/main/docs/installation.md
+https://github.com/DBeidachazi/fcitx5-wetypex/blob/main/docs/installation.md
 EOF
 }
 
@@ -29,6 +29,6 @@ KDE Plasma Wayland：在系统设置的“虚拟键盘”中先选“无”，�
   fcitx5-wetypex-setup --check --transport
 
 详细步骤：
-https://github.com/panxuc/fcitx5-wetypex/blob/main/docs/runtime-updates.md
+https://github.com/DBeidachazi/fcitx5-wetypex/blob/main/docs/runtime-updates.md
 EOF
 }
