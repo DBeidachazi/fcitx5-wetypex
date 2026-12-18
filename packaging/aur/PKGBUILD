@@ -1,10 +1,11 @@
 # Maintainer: DBeidachazi <269502169@qq.com>
 
-pkgname=fcitx5-wetypex
-pkgver=3.0.3.697
-pkgrel=3
-_source_revision=${pkgrel%%.*}
-pkgdesc="Native Linux compatibility layer for WeType on Fcitx5"
+pkgname=fcitx5-wetypex-git
+pkgver=3.0.3.697.3.r0.g07ddd39
+pkgrel=1
+pkgdesc="Native Linux compatibility layer for WeType on Fcitx5 (git version)"
+provides=('fcitx5-wetypex')
+conflicts=('fcitx5-wetypex')
 arch=('x86_64' 'aarch64')
 url="https://github.com/DBeidachazi/fcitx5-wetypex"
 license=('MIT' 'ISC' 'BSD-2-Clause' 'curl' 'Apache-2.0 WITH LLVM-exception')
@@ -39,10 +40,10 @@ optdepends=('fcitx5-configtool: manage input methods'
             'kdialog: KDE update installation dialog when notification actions are unavailable'
             'qemu-user: original-engine compatibility for CPUs missing required instructions')
 source=(
-    "${pkgname}-${pkgver}-${_source_revision}.tar.gz::${url}/releases/download/v${pkgver}-${_source_revision}/${pkgname}-${pkgver}.tar.gz"
+    "${pkgname}::git+https://github.com/DBeidachazi/fcitx5-wetypex.git"
     'libkqueue::git+https://github.com/mheily/libkqueue.git#commit=46a3e130f88b0b0742575dcb01d77e336538024b'
 )
-sha256sums=("SKIP" "SKIP") # first checksum is filled by the release workflow
+sha256sums=('SKIP' 'SKIP')
 install=fcitx5-wetypex.install
 
 
@@ -63,6 +64,11 @@ sha256sums_aarch64=('f7ef3ae8a22e521f289803fe93543eb64c329b58aa73a9e224dfd915a2a
   '59badef592dd34893cd319d42b323aaa990b452d05c7180ff20f23ab1b41e837'
   '9997c2e91e5438e2963306ba5019d85b5384b467535632738d8670ced8f07cb3')
 
+pkgver() {
+    cd "${srcdir}/${pkgname}"
+    git describe --long --tags --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
+
 build() {
     local transport_args=(-DWETYPE_BUNDLED_CURL=OFF)
     if [[ "$CARCH" == aarch64 ]]; then
@@ -73,7 +79,7 @@ build() {
             -DFETCHCONTENT_SOURCE_DIR_WETYPEX_CMAKE="${srcdir}/cmake-18.1.8.src"
             -DFETCHCONTENT_SOURCE_DIR_WETYPEX_RUNTIMES="${srcdir}/runtimes-18.1.8.src")
     fi
-    cmake -S "${srcdir}/${pkgname}-${pkgver}" -B "${srcdir}/build" \
+    cmake -S "${srcdir}/${pkgname}" -B "${srcdir}/build" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_INSTALL_LIBDIR=lib -DWETYPE_LAYER_SHELL=ON \
@@ -87,10 +93,10 @@ package() {
     # makepkg resolves SONAME dependencies only for executable ELF files.
     chmod 755 "${pkgdir}/usr/lib/fcitx5-wetypex/locale.so" \
         "${pkgdir}/usr/lib/fcitx5-wetypex/wcwss_bridge.so"
-    install -Dm644 "${srcdir}/${pkgname}-${pkgver}/LICENSE" \
+    install -Dm644 "${srcdir}/${pkgname}/LICENSE" \
         "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
-    install -Dm644 "${srcdir}/${pkgname}-${pkgver}/NOTICE" \
+    install -Dm644 "${srcdir}/${pkgname}/NOTICE" \
         "${pkgdir}/usr/share/licenses/${pkgname}/NOTICE"
-    install -Dm644 "${srcdir}/${pkgname}-${pkgver}/README.md" \
+    install -Dm644 "${srcdir}/${pkgname}/README.md" \
         "${pkgdir}/usr/share/doc/${pkgname}/README.md"
 }

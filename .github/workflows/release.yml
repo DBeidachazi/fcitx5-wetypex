@@ -182,8 +182,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref_name }}
+          # Full history and tags are required for git describe in pkgver.
+          fetch-depth: 0
       - name: 安装 AUR 发布工具
-        run: pacman -Syu --noconfirm curl git openssh
+        run: pacman -Syu --noconfirm git openssh
       - name: 发布 AUR 元数据
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
@@ -202,17 +204,16 @@ jobs:
           runuser -u builder -- env \
             HOME=/home/builder \
             GIT_SSH_COMMAND="$git_ssh" \
-            RELEASE_TAG="$RELEASE_TAG" \
-            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
             bash -lc '
               set -euo pipefail
-              git clone ssh://aur@aur.archlinux.org/fcitx5-wetypex.git "$HOME/aur"
-              version=$(sed -n "s/^project([^ ]* VERSION \([^ ]*\).*/\1/p" "$1/CMakeLists.txt")
-              pkgrel=$(sed -n "s/^pkgrel=//p" "$1/packaging/PKGBUILD.in")
+              git config --global --add safe.directory "$1"
+              # Same format as pkgver() in packaging/aur/PKGBUILD.
+              pkgver=$(git -C "$1" describe --long --tags --abbrev=7 | sed "s/^v//;s/\([^-]*-g\)/r\1/;s/-/./g")
+              [[ "$pkgver" =~ ^[0-9][0-9A-Za-z._+]*$ ]]
+              git clone ssh://aur@aur.archlinux.org/fcitx5-wetypex-git.git "$HOME/aur"
               if [[ -f "$HOME/aur/PKGBUILD" ]]; then
                 published=$(sed -n "s/^pkgver=//p" "$HOME/aur/PKGBUILD")
-                revision=$(sed -n "s/^pkgrel=//p" "$HOME/aur/PKGBUILD")
-                if [[ $(vercmp "$version-$pkgrel" "$published-$revision") -lt 0 ]]; then
+                if [[ $(vercmp "$pkgver" "$published") -lt 0 ]]; then
                   echo "AUR already contains a newer version; keeping it."
                   exit 0
                 fi
@@ -220,22 +221,11 @@ jobs:
               cp "$1/packaging/aur/PKGBUILD" \
                  "$1/packaging/aur/fcitx5-wetypex.install" "$HOME/aur/"
               cd "$HOME/aur"
-              version=$(sed -n "s/^project([^ ]* VERSION \([^ ]*\).*/\1/p" "$1/CMakeLists.txt")
-              pkgrel=$(sed -n "s/^pkgrel=//p" "$1/packaging/PKGBUILD.in")
-              sed -i "s/^pkgver=.*/pkgver=$version/" PKGBUILD
-              sed -i "s/^pkgrel=.*/pkgrel=$pkgrel/" PKGBUILD
-              source_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/fcitx5-wetypex-${version}.tar.gz"
-              curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 300 \
-                --fail --location --show-error "$source_url" -o source.tar.gz
-              digest="$(sha256sum source.tar.gz | cut -d" " -f1)"
-              expected="$(curl --retry 3 --retry-all-errors --connect-timeout 15 --max-time 300 \
-                --fail --location --show-error \
-                "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/SHA256SUMS" | \
-                awk -v file="fcitx5-wetypex-${version}.tar.gz" '\''$2 == file { print $1 }'\'')"
-              test "$digest" = "$expected"
-              rm source.tar.gz
-              sed -i "s/^sha256sums=(\"SKIP\" /sha256sums=(\"$digest\" /" PKGBUILD
+              sed -i "s/^pkgver=.*/pkgver=$pkgver/" PKGBUILD
+              sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
+              test "$(sed -n "s/^pkgname=//p" PKGBUILD)" = fcitx5-wetypex-git
               makepkg --printsrcinfo > .SRCINFO
+              awk -v v="$pkgver" '$1 == "pkgver" && $3 == v { found=1 } END { exit !found }' .SRCINFO
               git config user.name wetypex-release-bot
               git config user.email actions@users.noreply.github.com
               git add PKGBUILD fcitx5-wetypex.install .SRCINFO
@@ -243,6 +233,6 @@ jobs:
                 echo "AUR metadata is already current"
                 exit 0
               fi
-              git commit -m "chore(release): update fcitx5-wetypex to $version-$pkgrel"
-              git push
+              git commit -m "chore(release): update fcitx5-wetypex-git to $pkgver-1"
+              git push origin master
             ' _ "$GITHUB_WORKSPACE"
