@@ -179,13 +179,14 @@ jobs:
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: 安装 AUR 发布工具
+        run: pacman -Syu --noconfirm git openssh
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref_name }}
           # Full history and tags are required for git describe in pkgver.
           fetch-depth: 0
-      - name: 安装 AUR 发布工具
-        run: pacman -Syu --noconfirm git openssh
+          fetch-tags: true
       - name: 发布 AUR 元数据
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
@@ -204,35 +205,36 @@ jobs:
           runuser -u builder -- env \
             HOME=/home/builder \
             GIT_SSH_COMMAND="$git_ssh" \
-            bash -lc '
-              set -euo pipefail
-              git config --global --add safe.directory "$1"
-              # Same format as pkgver() in packaging/aur/PKGBUILD.
-              pkgver=$(git -C "$1" describe --long --tags --abbrev=7 | sed "s/^v//;s/\([^-]*-g\)/r\1/;s/-/./g")
-              [[ "$pkgver" =~ ^[0-9][0-9A-Za-z._+]*$ ]]
-              git clone ssh://aur@aur.archlinux.org/fcitx5-wetypex-git.git "$HOME/aur"
-              if [[ -f "$HOME/aur/PKGBUILD" ]]; then
-                published=$(sed -n "s/^pkgver=//p" "$HOME/aur/PKGBUILD")
-                if [[ $(vercmp "$pkgver" "$published") -lt 0 ]]; then
-                  echo "AUR already contains a newer version; keeping it."
-                  exit 0
-                fi
-              fi
-              cp "$1/packaging/aur/PKGBUILD" \
-                 "$1/packaging/aur/fcitx5-wetypex.install" "$HOME/aur/"
-              cd "$HOME/aur"
-              sed -i "s/^pkgver=.*/pkgver=$pkgver/" PKGBUILD
-              sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
-              test "$(sed -n "s/^pkgname=//p" PKGBUILD)" = fcitx5-wetypex-git
-              makepkg --printsrcinfo > .SRCINFO
-              awk -v v="$pkgver" '$1 == "pkgver" && $3 == v { found=1 } END { exit !found }' .SRCINFO
-              git config user.name wetypex-release-bot
-              git config user.email actions@users.noreply.github.com
-              git add PKGBUILD fcitx5-wetypex.install .SRCINFO
-              if git diff --cached --quiet; then
-                echo "AUR metadata is already current"
-                exit 0
-              fi
-              git commit -m "chore(release): update fcitx5-wetypex-git to $pkgver-1"
-              git push origin master
-            ' _ "$GITHUB_WORKSPACE"
+            WORKSPACE="$GITHUB_WORKSPACE" \
+            bash -euo pipefail -s <<'EOF'
+          set -euo pipefail
+          git config --global --add safe.directory "$WORKSPACE"
+          # Same format as pkgver() in packaging/aur/PKGBUILD.
+          pkgver=$(git -C "$WORKSPACE" describe --long --tags --abbrev=7 | sed "s/^v//;s/\([^-]*-g\)/r\1/;s/-/./g")
+          [[ "$pkgver" =~ ^[0-9][0-9A-Za-z._+]*$ ]]
+          git clone ssh://aur@aur.archlinux.org/fcitx5-wetypex-git.git "$HOME/aur"
+          if [[ -f "$HOME/aur/PKGBUILD" ]]; then
+            published=$(sed -n "s/^pkgver=//p" "$HOME/aur/PKGBUILD")
+            if [[ $(vercmp "$pkgver" "$published") -lt 0 ]]; then
+              echo "AUR already contains a newer version; keeping it."
+              exit 0
+            fi
+          fi
+          cp "$WORKSPACE/packaging/aur/PKGBUILD" \
+             "$WORKSPACE/packaging/aur/fcitx5-wetypex.install" "$HOME/aur/"
+          cd "$HOME/aur"
+          sed -i "s/^pkgver=.*/pkgver=$pkgver/" PKGBUILD
+          sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
+          test "$(sed -n "s/^pkgname=//p" PKGBUILD)" = fcitx5-wetypex-git
+          makepkg --printsrcinfo > .SRCINFO
+          awk -v v="$pkgver" '$1 == "pkgver" && $3 == v { found=1 } END { exit !found }' .SRCINFO
+          git config user.name wetypex-release-bot
+          git config user.email actions@users.noreply.github.com
+          git add PKGBUILD fcitx5-wetypex.install .SRCINFO
+          if git diff --cached --quiet; then
+            echo "AUR metadata is already current"
+            exit 0
+          fi
+          git commit -m "chore(release): update fcitx5-wetypex-git to $pkgver-1"
+          git push origin master
+          EOF
