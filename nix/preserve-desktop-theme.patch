@@ -32,10 +32,11 @@ diff --git a/src/plugin/config.hpp b/src/plugin/config.hpp
 diff --git a/src/plugin/wetype.cpp b/src/plugin/wetype.cpp
 --- a/src/plugin/wetype.cpp
 +++ b/src/plugin/wetype.cpp
-@@ -1,4 +1,3 @@
+@@ -1,5 +1,4 @@
 -#include "../common/appearance.hpp"
  #include "../common/json.hpp"
  #include "../common/punctuation_override.hpp"
+ #include "address_composition.hpp"
  #include "config.hpp"
 @@ -975,8 +974,6 @@
      appearance->vertical.setValue(*before.appearance->vertical);

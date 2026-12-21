@@ -1,6 +1,7 @@
 #include "../common/appearance.hpp"
 #include "../common/json.hpp"
 #include "../common/punctuation_override.hpp"
+#include "address_composition.hpp"
 #include "config.hpp"
 #include "english_dictionary.hpp"
 #include "wechat_emoji.hpp"
@@ -5473,10 +5474,10 @@ public:
     const bool editableSpelling = !s->preedit.empty() && !s->editableBegin &&
         !s->fullWidth && !s->vMode && s->vMenu == VMenu::None &&
         *config_.input->mode != wetype_config::InputMode::Wubi;
-    const bool address = editableSpelling &&
-        (ic->capabilityFlags().test(CapabilityFlag::Email) ||
-         ic->capabilityFlags().test(CapabilityFlag::Url) ||
-         s->preedit.find_first_of("@._+-") != std::string::npos);
+    // Chrome and Edge mark the omnibox as a URL field. Pure pinyin there still
+    // selects candidates with digits; address mode starts only after @._+- .
+    const bool address =
+        editableSpelling && wetype::addressComposition(s->preedit);
     bool pageDown =
         sym == FcitxKey_Page_Down ||
         key.checkKeyList(instance_->globalConfig().defaultNextPage()) ||

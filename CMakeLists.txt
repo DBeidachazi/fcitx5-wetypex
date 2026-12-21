@@ -226,6 +226,13 @@ target_link_libraries(wetypex PRIVATE PkgConfig::FONTCONFIG)
 target_compile_definitions(wetypex PRIVATE WETYPE_UPDATE="${CMAKE_INSTALL_FULL_BINDIR}/fcitx5-wetypex-update")
 target_compile_definitions(wetypex PRIVATE WETYPE_SETUP="${CMAKE_INSTALL_FULL_BINDIR}/fcitx5-wetypex-setup")
 target_compile_options(wetypex PRIVATE -Wall -Wextra)
+enable_testing()
+add_executable(wetypex-address-composition-test
+  src/plugin/address_composition_test.cpp)
+target_include_directories(wetypex-address-composition-test PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/plugin)
+target_compile_options(wetypex-address-composition-test PRIVATE -Wall -Wextra)
+add_test(NAME address-composition COMMAND wetypex-address-composition-test)
 
 include(cmake/VoiceProtocol.cmake)
 configure_file(data/wetypex-addon.conf.in wetypex-addon.conf @ONLY)
